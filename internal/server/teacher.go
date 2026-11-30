@@ -251,6 +251,7 @@ func handleTeacherAssignmentGet(store *storage.Storage) http.Handler {
 
 		formVm := model.NewFromAssignment(assignment)
 		formVm.Categories = categories
+		formVm.AllowedSubmissionTypes = storage.AllowedSubmissionTypes
 
 		return teacher.ManageAssignment(formVm, unitNames).Render(r.Context(), w)
 	})
@@ -273,6 +274,15 @@ func handleTeacherAssignmentPost(logger *Logger, store *storage.Storage) http.Ha
 			return fmt.Errorf("[teacher.assignment.post] Could not get categories: %w", err)
 		}
 
+		submissionType, ok := storage.StringToSubmissionType(r.PostFormValue("submission-type"))
+		if !ok {
+			if r.PostFormValue("submission-type") == "" {
+				submissionType = storage.SubmissionTypeCode
+			} else {
+				return httpe.ServerError(errors.New("[teacher.assignment.put] Invalid submission type"), http.StatusBadRequest)
+			}
+		}
+
 		reqBody := model.NewAssignmentFormPost(
 			r.PostFormValue("id"),
 			r.PostFormValue("unit-name"),
@@ -284,6 +294,7 @@ func handleTeacherAssignmentPost(logger *Logger, store *storage.Storage) http.Ha
 			r.PostFormValue("due-date"),
 			r.PostFormValue("visible") == "on",
 			courseId,
+			submissionType,
 		)
 		reqBody.Categories = categories
 		reqBody.CategoryId = r.PostFormValue("category")
@@ -328,6 +339,7 @@ func handleTeacherAssignmentPost(logger *Logger, store *storage.Storage) http.Ha
 			Visible:          reqBody.Visible,
 			CourseId:         courseIdInt,
 			CategoryId:       categoryId,
+			SubmissionType:   submissionType,
 		}
 
 		err = store.Assignments.Create(r.Context(), assignment)
@@ -371,6 +383,14 @@ func handleTeacherAssignmentPut(logger *Logger, store *storage.Storage) http.Han
 			return fmt.Errorf("[teacher.assignment.put] Could not get categories: %w", err)
 		}
 
+		submissionType, ok := storage.StringToSubmissionType(r.PostFormValue("submission-type"))
+		if !ok {
+			if r.PostFormValue("submission-type") == "" {
+				submissionType = storage.SubmissionTypeCode
+			} else {
+				return httpe.ServerError(errors.New("[teacher.assignment.put] Invalid submission type"), http.StatusBadRequest)
+			}
+		}
 		reqBody := model.NewAssignmentFormPost(
 			r.PostFormValue("id"),
 			r.PostFormValue("unit-name"),
@@ -382,6 +402,7 @@ func handleTeacherAssignmentPut(logger *Logger, store *storage.Storage) http.Han
 			r.PostFormValue("due-date"),
 			r.PostFormValue("visible") == "on",
 			courseId,
+			submissionType,
 		)
 		reqBody.Categories = categories
 		reqBody.CategoryId = r.PostFormValue("category")
@@ -426,6 +447,7 @@ func handleTeacherAssignmentPut(logger *Logger, store *storage.Storage) http.Han
 			Visible:          reqBody.Visible,
 			CourseId:         courseIdInt,
 			CategoryId:       categoryId,
+			SubmissionType:   submissionType,
 		}
 
 		err = store.Assignments.Update(r.Context(), assignment)

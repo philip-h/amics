@@ -170,22 +170,23 @@ templ Assignment(assignment *storage.Assignment, submission *storage.Submission,
 							}
 						</div>
 					}
-					{{ buttonText := "Submit" }}
-					if submission != nil {
-						{{ buttonText = "Re-Submit" }}
-					}
-					@Card(buttonText, assignment.RequiredFilename) {
-						<form
-							class="space-y-2"
-							hx-post={ "/c/" + courseId + "/a/" + strconv.Itoa(assignment.Id) }
-							hx-encoding="multipart/form-data"
-							hx-target="body"
-							hx-push-url="true"
-						>
-							@component.FileDropzoneFormControl(templ.Attributes{
-								"accept":                 ".py",
-								"data-required-filename": assignment.RequiredFilename,
-								"_": `
+					if assignment.SubmissionType == "code" {
+						{{ buttonText := "Submit" }}
+						if submission != nil {
+							{{ buttonText = "Re-Submit" }}
+						}
+						@Card(buttonText, assignment.RequiredFilename) {
+							<form
+								class="space-y-2"
+								hx-post={ "/c/" + courseId + "/a/" + strconv.Itoa(assignment.Id) }
+								hx-encoding="multipart/form-data"
+								hx-target="body"
+								hx-push-url="true"
+							>
+								@component.FileDropzoneFormControl(templ.Attributes{
+									"accept":                 ".py",
+									"data-required-filename": assignment.RequiredFilename,
+									"_": `
         def validFile(constraint, hint)
         set my @aria-invalid to 'false'
         get #file-dropzone then remove @aria-error from it then add @aria-has-file to it
@@ -228,24 +229,25 @@ templ Assignment(assignment *storage.Assignment, submission *storage.Submission,
         init set my value to '' then get next <button /> then add @disabled to it
         on gotfiles call validate(first of my files)
         on change call validate(first of my files)`,
-							},
-								svg.PythonSVG(),
-								"file",
-								"Submit code",
-								"Please upload "+assignment.RequiredFilename,
-								"",
-							)
-							<button
-								type="submit"
-								class="block rounded-md bg-purple-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-purple-800 hover:cursor-pointer disabled:opacity-50 disabled:hover:bg-purple-700 disabled:hover:cursor-not-allowed"
-							>
-								if submission == nil {
-									Grade Assignment
-								} else {
-									Re-Grade Assignment
-								}
-							</button>
-						</form>
+								},
+									svg.PythonSVG(),
+									"file",
+									"Submit code",
+									"Please upload "+assignment.RequiredFilename,
+									"",
+								)
+								<button
+									type="submit"
+									class="block rounded-md bg-purple-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-purple-800 hover:cursor-pointer disabled:opacity-50 disabled:hover:bg-purple-700 disabled:hover:cursor-not-allowed"
+								>
+									if submission == nil {
+										Grade Assignment
+									} else {
+										Re-Grade Assignment
+									}
+								</button>
+							</form>
+						}
 					}
 				</div>
 			</main>

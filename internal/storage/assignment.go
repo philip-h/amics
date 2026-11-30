@@ -4,8 +4,53 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 )
+
+type AssignmentSubmissionType string
+
+const (
+	SubmissionTypeD2L      AssignmentSubmissionType = "d2l"
+	SubmissionTypeCode     AssignmentSubmissionType = "code"
+	SubmissionTypeExternal AssignmentSubmissionType = "external"
+)
+
+var AllowedSubmissionTypes = []AssignmentSubmissionType{
+	SubmissionTypeD2L,
+	SubmissionTypeCode,
+	SubmissionTypeExternal,
+}
+
+func (s AssignmentSubmissionType) Label() string {
+	switch s {
+	case SubmissionTypeD2L:
+		return "D2L"
+	case SubmissionTypeCode:
+		return "Code"
+	case SubmissionTypeExternal:
+		return "External"
+	default:
+		return ""
+	}
+}
+
+func (s AssignmentSubmissionType) Val() string {
+	return strings.ToLower(string(s))
+}
+
+func StringToSubmissionType(s string) (AssignmentSubmissionType, bool) {
+	switch strings.ToLower(s) {
+	case "code":
+		return SubmissionTypeCode, true
+	case "d2l":
+		return SubmissionTypeD2L, true
+	case "external":
+		return SubmissionTypeExternal, true
+	default:
+		return "", false
+	}
+}
 
 type Assignment struct {
 	Id               int
@@ -19,6 +64,7 @@ type Assignment struct {
 	Visible          bool
 	CourseId         int
 	CategoryId       sql.NullInt64
+	SubmissionType   AssignmentSubmissionType
 }
 
 type AssignmentSubmission struct {
@@ -32,8 +78,8 @@ type AssignmentStore struct {
 
 func (s *AssignmentStore) Create(ctx context.Context, assignment *Assignment) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO assignment (unit_name, name, description, required_filename, pytest_code, points, due_date, visible, course_id, category_id)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		`INSERT INTO assignment (unit_name, name, description, required_filename, pytest_code, points, due_date, visible, course_id, category_id, submission_type)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		assignment.UnitName,
 		assignment.Name,
 		assignment.Description,
@@ -43,7 +89,8 @@ func (s *AssignmentStore) Create(ctx context.Context, assignment *Assignment) er
 		assignment.DueDate,
 		assignment.Visible,
 		assignment.CourseId,
-		assignment.CategoryId)
+		assignment.CategoryId,
+		assignment.SubmissionType)
 
 	if err != nil {
 		return fmt.Errorf("db(assignment.create): %w", err)
@@ -78,6 +125,7 @@ func (s *AssignmentStore) GetWithSubmissionByAssignmentAndStudentIds(ctx context
 		a.due_date, 
 		a.visible, 
 		a.course_id,
+		a.submission_type,
 		s.id,
 		s.student_id,
 		s.assignment_id,
@@ -100,6 +148,7 @@ func (s *AssignmentStore) GetWithSubmissionByAssignmentAndStudentIds(ctx context
 		&aws.DueDate,
 		&aws.Visible,
 		&aws.CourseId,
+		&aws.SubmissionType,
 		&subId,
 		&subUserId,
 		&subAssignmentId,
@@ -145,6 +194,7 @@ func (s *AssignmentStore) GetAllWithSubmissionByCourseAndStudentIds(ctx context.
 		a.points,
 		a.due_date,
 		a.visible,
+		a.submission_type,
 		s.id,
 		s.code, 		     
 		s.grade,          
@@ -188,6 +238,7 @@ func (s *AssignmentStore) GetAllWithSubmissionByCourseAndStudentIds(ctx context.
 			&a.Points,
 			&a.DueDate,
 			&a.Visible,
+			&a.SubmissionType,
 			&submissionID,
 			&code,
 			&grade,
@@ -246,6 +297,7 @@ func (s *AssignmentStore) GetWithGrade(ctx context.Context, studentId, courseId 
 		a.visible, 
 		a.course_id,
 		a.category_id,
+		a.submission_type,
 		s.grade
 	FROM assignment a
 	JOIN student_course sc ON sc.course_id = a.course_id
@@ -262,7 +314,7 @@ func (s *AssignmentStore) GetWithGrade(ctx context.Context, studentId, courseId 
 	assignments := []*AssignmentWithGrade{}
 	for rows.Next() {
 		assignment := &AssignmentWithGrade{}
-		err := rows.Scan(&assignment.Id, &assignment.UnitName, &assignment.Name, &assignment.Description, &assignment.RequiredFilename, &assignment.Points, &assignment.DueDate, &assignment.Visible, &assignment.CourseId, &assignment.CategoryId, &assignment.Grade)
+		err := rows.Scan(&assignment.Id, &assignment.UnitName, &assignment.Name, &assignment.Description, &assignment.RequiredFilename, &assignment.Points, &assignment.DueDate, &assignment.Visible, &assignment.CourseId, &assignment.CategoryId, &assignment.SubmissionType, &assignment.Grade)
 		if err != nil {
 			return nil, fmt.Errorf("db(getWithGrade): %w", err)
 		}
@@ -284,12 +336,13 @@ func (s *AssignmentStore) GetById(ctx context.Context, assignmentId int) (*Assig
 		name, 
 		description, 
 		required_filename, 
-    pytest_code,
+		pytest_code,
 		points, 
 		due_date, 
 		visible, 
 		course_id,
-		category_id
+		category_id,
+		submission_type
 	FROM assignment
 	WHERE id = $1`, assignmentId).Scan(
 		&assignment.Id,
@@ -302,7 +355,8 @@ func (s *AssignmentStore) GetById(ctx context.Context, assignmentId int) (*Assig
 		&assignment.DueDate,
 		&assignment.Visible,
 		&assignment.CourseId,
-		&assignment.CategoryId)
+		&assignment.CategoryId,
+		&assignment.SubmissionType)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
@@ -324,7 +378,8 @@ func (s *AssignmentStore) GetByCourseId(ctx context.Context, courseId int) ([]*A
 		due_date, 
 		visible, 
 		course_id,
-		category_id
+		category_id,
+		submission_type
 	FROM assignment
 	WHERE course_id = $1
   ORDER BY due_date`, courseId)
@@ -338,7 +393,7 @@ func (s *AssignmentStore) GetByCourseId(ctx context.Context, courseId int) ([]*A
 	for rows.Next() {
 		assignment := &Assignment{}
 
-		err := rows.Scan(&assignment.Id, &assignment.UnitName, &assignment.Name, &assignment.Description, &assignment.RequiredFilename, &assignment.PytestCode, &assignment.Points, &assignment.DueDate, &assignment.Visible, &assignment.CourseId, &assignment.CategoryId)
+		err := rows.Scan(&assignment.Id, &assignment.UnitName, &assignment.Name, &assignment.Description, &assignment.RequiredFilename, &assignment.PytestCode, &assignment.Points, &assignment.DueDate, &assignment.Visible, &assignment.CourseId, &assignment.CategoryId, &assignment.SubmissionType)
 		if err != nil {
 			return nil, fmt.Errorf("db(assignment.getByCourseId): %w", err)
 		}
@@ -359,8 +414,8 @@ func (s *AssignmentStore) Update(ctx context.Context, assignment *Assignment) er
 	defer tx.Rollback()
 
 	_, err = tx.ExecContext(ctx, `UPDATE assignment 
-  SET unit_name=$1, name=$2, description=$3, required_filename=$4, points=$5, pytest_code=$6, due_date=$7, visible=$8, course_id=$9, category_id=$10
-  WHERE id=$11`,
+  SET unit_name=$1, name=$2, description=$3, required_filename=$4, points=$5, pytest_code=$6, due_date=$7, visible=$8, course_id=$9, category_id=$10, submission_type=$11
+  WHERE id=$12`,
 		assignment.UnitName,
 		assignment.Name,
 		assignment.Description,
@@ -371,6 +426,7 @@ func (s *AssignmentStore) Update(ctx context.Context, assignment *Assignment) er
 		assignment.Visible,
 		assignment.CourseId,
 		assignment.CategoryId,
+		assignment.SubmissionType,
 		assignment.Id)
 
 	if err != nil {

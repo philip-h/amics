@@ -21,8 +21,10 @@ type AssignmentForm struct {
 	Visible          bool
 	CourseId         string
 	CategoryId       string
+	SubmissionType   storage.AssignmentSubmissionType
 
 	Categories  []*storage.Category
+	AllowedSubmissionTypes []storage.AssignmentSubmissionType
 	ServerError string
 }
 
@@ -43,6 +45,7 @@ func NewAssignmentFormPost(
 	dueDate string,
 	visible bool,
 	courseId string,
+	submissionType storage.AssignmentSubmissionType,
 ) *AssignmentForm {
 	return &AssignmentForm{
 		Initial:          false,
@@ -56,6 +59,7 @@ func NewAssignmentFormPost(
 		DueDate:          dueDate,
 		Visible:          visible,
 		CourseId:         courseId,
+		SubmissionType:   submissionType,
 	}
 }
 
@@ -77,6 +81,7 @@ func NewFromAssignment(assignment *storage.Assignment) *AssignmentForm {
 		DueDate:          assignment.DueDate.Format("2006-01-02T15:04"),
 		Visible:          assignment.Visible,
 		CourseId:         strconv.Itoa(assignment.CourseId),
+		SubmissionType:   assignment.SubmissionType,
 	}
 }
 

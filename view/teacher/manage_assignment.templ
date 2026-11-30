@@ -57,12 +57,12 @@ templ ManageAssignment(vm *model.AssignmentForm, unitNames []string) {
 				class="w-full max-w-2xl"
 			>
 				<section class="grid gap-5 sm:grid-cols-3 w-full rounded-2xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8 mb-6">
-					<h2 class="text-lg text-stone-400 tracking-tight font-semibold uppercase sm:col-span-3">General</h2>
 					if vm.ServerError != "" {
-						<div class="text-sm text-red-700 mb-2">
+						<div class="sm:col-span-3 text-sm text-red-700 mb-2">
 							{ vm.ServerError }
 						</div>
 					}
+					<h2 class="text-lg text-stone-400 tracking-tight font-semibold uppercase sm:col-span-3">General</h2>
 					<div class="sm:col-span-1">
 						@component.TextFormControl(templ.Attributes{
 							"value":    vm.Id,
@@ -128,7 +128,7 @@ templ ManageAssignment(vm *model.AssignmentForm, unitNames []string) {
 							"value": vm.DueDate,
 						}, "due-date", "Due Date", "Due date required", vm.DueDateProblem())
 					</div>
-					<div class="sm:col-span-3">
+					<div class="sm:col-span-2">
 						<label for="category" class="mb-1.5 block text-xs font-medium text-stone-700">Grade Category</label>
 						<select
 							id="category"
@@ -138,6 +138,23 @@ templ ManageAssignment(vm *model.AssignmentForm, unitNames []string) {
 							<option value="" selected?={ vm.CategoryId == "" }>Uncategorized (not counted in overall grade)</option>
 							for _, category := range vm.Categories {
 								<option value={ strconv.Itoa(category.Id) } selected?={ vm.CategoryId == strconv.Itoa(category.Id) }>{ category.Name } ({ strconv.Itoa(category.Weight) }%)</option>
+							}
+						</select>
+					</div>
+					<div class="sm:col-span-1">
+						<label for="submission-type" class="mb-1.5 block text-xs font-medium text-stone-700">Submission Type</label>
+						<select
+							id="submission-type"
+							name="submission-type"
+							class="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-purple-300"
+						>
+							for _, submissionType := range vm.AllowedSubmissionTypes {
+								// make code the default
+								if submissionType.Label() == "Code"  && vm.SubmissionType == "" {
+									<option value={ submissionType.Val() } selected>{ submissionType.Label() }</option>
+								} else {
+									<option value={ submissionType.Val() } selected?={ vm.SubmissionType == submissionType }>{ submissionType.Label() }</option>
+								}
 							}
 						</select>
 					</div>
