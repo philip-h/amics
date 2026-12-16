@@ -2,7 +2,6 @@ package server
 
 import (
 	"archive/zip"
-	"database/sql"
 	"encoding/csv"
 	"errors"
 	"fmt"
@@ -558,18 +557,24 @@ func handleTeacherGradesImportPost(store *storage.Storage) http.Handler {
 		grades := r.PostForm["grade"]
 		comments := r.PostForm["comments"]
 
-		submissions := make([]*storage.SubmissionImport, len(studentIds))
+		submissions := make([]*storage.SubmissionImport, 0, len(studentIds))
 		for i, studentId := range studentIds {
+			// skip any student whose grade is blank. That (most likely) means they have no submission, and I don't
+			// want to force a 0 when grading
+			if grades[i] == "" {
+				continue
+			}
+
 			gradeInt, err := strconv.Atoi(grades[i])
 			if err != nil {
 				return httpe.ServerError(fmt.Errorf("[teacher.grades.import.post] Could not convert grade to int: %w", err), http.StatusBadRequest)
 			}
-			submissions[i] = &storage.SubmissionImport{
+			submissions = append(submissions, &storage.SubmissionImport{
 				StudentNumber: studentId,
 				AssignmentId:  assignmentId,
-				Grade:         sql.NullInt16{Int16: int16(gradeInt), Valid: true},
-				Comments:      sql.NullString{String: comments[i], Valid: true},
-			}
+				Grade:         gradeInt,
+				Comments:      strings.TrimSpace(comments[i]),
+			})
 		}
 
 		err := store.Submissions.UpdateAll(r.Context(), submissions)
@@ -579,7 +584,7 @@ func handleTeacherGradesImportPost(store *storage.Storage) http.Handler {
 
 		w.Header().Set("HX-Redirect", "/teacher")
 		flash := &Flash{
-			Message: "Successfully imported " + strconv.Itoa(len(studentIds)) + " grades for assignment with id" + assignmentId,
+			Message: "Successfully imported " + strconv.Itoa(len(submissions)) + " grades for assignment with id " + assignmentId,
 			IsError: false,
 		}
 		setFlash(w, flash)

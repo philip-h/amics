@@ -143,6 +143,11 @@ func handleStudentAssignmentGet(store *storage.Storage) http.Handler {
 					htmlComments.WriteString("<span class='text-green-700'>")
 					htmlComments.WriteString(line)
 					htmlComments.WriteString("</span>")
+				} else if strings.HasPrefix(line, "Comments:") {
+					htmlComments.WriteString("<span class='text-blue-700'>")
+					htmlComments.WriteString(line)
+					htmlComments.WriteString("</span>")
+
 				} else {
 					htmlComments.WriteString(line)
 				}
@@ -158,7 +163,7 @@ func handleStudentAssignmentGet(store *storage.Storage) http.Handler {
 			studentIdHex,
 			courseId,
 			role == "teacher",
-      false,
+			false,
 		).Render(r.Context(), w)
 	})
 }
@@ -259,7 +264,7 @@ func handleStudentAssignmentPoll(store *storage.Storage) http.Handler {
 				"",
 				courseId,
 				false,
-        true,
+				true,
 			),
 			"submission-overview",
 		)
